@@ -1,0 +1,318 @@
+{
+ "medium": {
+  "strikeCurve": [
+   {
+    "iter": 1,
+    "avg": 4.563,
+    "best": 10,
+    "mean": [
+     -0.446,
+     0.559,
+     0.175
+    ]
+   },
+   {
+    "iter": 2,
+    "avg": 5.4,
+    "best": 10.5,
+    "mean": [
+     -0.435,
+     0.564,
+     0.289
+    ]
+   },
+   {
+    "iter": 3,
+    "avg": 7.15,
+    "best": 9.75,
+    "mean": [
+     -0.36,
+     0.56,
+     0.349
+    ]
+   },
+   {
+    "iter": 4,
+    "avg": 9.213,
+    "best": 11.5,
+    "mean": [
+     -0.36,
+     0.575,
+     0.354
+    ]
+   },
+   {
+    "iter": 5,
+    "avg": 7.1,
+    "best": 9.25,
+    "mean": [
+     -0.468,
+     0.581,
+     0.344
+    ]
+   },
+   {
+    "iter": 6,
+    "avg": 11.4,
+    "best": 13,
+    "mean": [
+     -0.513,
+     0.57,
+     0.338
+    ]
+   },
+   {
+    "iter": 7,
+    "avg": 8.775,
+    "best": 10.75,
+    "mean": [
+     -0.596,
+     0.552,
+     0.341
+    ]
+   },
+   {
+    "iter": 8,
+    "avg": 9.912,
+    "best": 11.5,
+    "mean": [
+     -0.642,
+     0.598,
+     0.335
+    ]
+   }
+  ],
+  "spares": [
+   {
+    "leave": "0",
+    "learned": 0.75,
+    "rule": 0.875,
+    "kept": false
+   },
+   {
+    "leave": "1",
+    "learned": 0.75,
+    "rule": 0.75,
+    "kept": false
+   },
+   {
+    "leave": "2",
+    "learned": 0.6875,
+    "rule": 0.6875,
+    "kept": false
+   },
+   {
+    "leave": "3",
+    "learned": 0.6875,
+    "rule": 0.5625,
+    "kept": true
+   },
+   {
+    "leave": "4",
+    "learned": 0.8125,
+    "rule": 0.8125,
+    "kept": false
+   },
+   {
+    "leave": "5",
+    "learned": 0.75,
+    "rule": 0.75,
+    "kept": false
+   },
+   {
+    "leave": "6",
+    "learned": 0.625,
+    "rule": 0.6875,
+    "kept": false
+   },
+   {
+    "leave": "7",
+    "learned": 0.875,
+    "rule": 0.875,
+    "kept": false
+   },
+   {
+    "leave": "8",
+    "learned": 0.6875,
+    "rule": 0.8125,
+    "kept": false
+   },
+   {
+    "leave": "9",
+    "learned": 0.6875,
+    "rule": 0.6875,
+    "kept": false
+   }
+  ]
+ },
+ "hard": {
+  "strikeCurve": [
+   {
+    "iter": 1,
+    "avg": 2.775,
+    "best": 7.75,
+    "mean": [
+     -0.697,
+     0.332,
+     0.135
+    ]
+   },
+   {
+    "iter": 2,
+    "avg": 7.075,
+    "best": 12,
+    "mean": [
+     -0.72,
+     0.361,
+     0.239
+    ]
+   },
+   {
+    "iter": 3,
+    "avg": 8.963,
+    "best": 12,
+    "mean": [
+     -0.726,
+     0.453,
+     0.252
+    ]
+   },
+   {
+    "iter": 4,
+    "avg": 10.387,
+    "best": 12,
+    "mean": [
+     -0.694,
+     0.483,
+     0.247
+    ]
+   },
+   {
+    "iter": 5,
+    "avg": 10.325,
+    "best": 13,
+    "mean": [
+     -0.657,
+     0.437,
+     0.281
+    ]
+   },
+   {
+    "iter": 6,
+    "avg": 10.175,
+    "best": 12,
+    "mean": [
+     -0.654,
+     0.448,
+     0.272
+    ]
+   },
+   {
+    "iter": 7,
+    "avg": 10.213,
+    "best": 13,
+    "mean": [
+     -0.64,
+     0.442,
+     0.307
+    ]
+   },
+   {
+    "iter": 8,
+    "avg": 11.15,
+    "best": 13,
+    "mean": [
+     -0.645,
+     0.449,
+     0.278
+    ]
+   }
+  ],
+  "spares": [
+   {
+    "leave": "0",
+    "learned": 1,
+    "rule": 1,
+    "kept": false
+   },
+   {
+    "leave": "1",
+    "learned": 1,
+    "rule": 1,
+    "kept": false
+   },
+   {
+    "leave": "2",
+    "learned": 0.75,
+    "rule": 1,
+    "kept": false
+   },
+   {
+    "leave": "3",
+    "learned": 0.9375,
+    "rule": 1,
+    "kept": false
+   },
+   {
+    "leave": "4",
+    "learned": 0.9375,
+    "rule": 1,
+    "kept": false
+   },
+   {
+    "leave": "4,7",
+    "learned": 0.9375,
+    "rule": 0.9375,
+    "kept": false
+   },
+   {
+    "leave": "3,6",
+    "learned": 1,
+    "rule": 1,
+    "kept": false
+   },
+   {
+    "leave": "1,6",
+    "learned": 0.5,
+    "rule": 0.5,
+    "kept": false
+   },
+   {
+    "leave": "3,5,6",
+    "learned": 0,
+    "rule": 0,
+    "kept": false
+   },
+   {
+    "leave": "5",
+    "learned": 1,
+    "rule": 1,
+    "kept": false
+   },
+   {
+    "leave": "6",
+    "learned": 0.6875,
+    "rule": 0.9375,
+    "kept": false
+   },
+   {
+    "leave": "7",
+    "learned": 1,
+    "rule": 1,
+    "kept": false
+   },
+   {
+    "leave": "8",
+    "learned": 1,
+    "rule": 1,
+    "kept": false
+   },
+   {
+    "leave": "9",
+    "learned": 0.9375,
+    "rule": 0.9375,
+    "kept": false
+   }
+  ]
+ }
+}

@@ -48,6 +48,8 @@
   #lplayers small{font-weight:500;color:#aab;font-size:13px}
   #lplayers .dot{width:14px;height:14px;border-radius:50%;border:2px solid #0b0a14;display:inline-block}
   #lobby .opts{display:flex;gap:8px}
+  #lplayers .rm{font:inherit;font-size:12px;color:#fff;background:#3a3050;border:2px solid #0b0a14;border-radius:6px;padding:0 6px;cursor:pointer;margin-left:auto}
+  #lbots button{font-size:14px}
   #lobby .opts button{flex:1;font:inherit;font-weight:800;font-size:17px;color:#fff;background:#2a2c4a;border:3px solid #0b0a14;border-radius:10px;padding:10px 8px;cursor:pointer;text-align:center}
   #lobby .opts button small{display:block;font-weight:500;font-size:11px;color:#b4b6d4;margin-top:3px}
   #lobby .opts button.on{background:#e0569c;border-color:#ffe066}
@@ -85,7 +87,7 @@
     <h1>🎳 PHONE BOWLING</h1>
     <div class="cols">
       <div class="col"><h2>Scan to join</h2><img id="lqr" alt="QR code"><div id="lurl"></div></div>
-      <div class="col"><h2>Players</h2><ul id="lplayers"></ul></div>
+      <div class="col"><h2>Players</h2><ul id="lplayers"></ul><h2>Add a computer player</h2><div class="opts" id="lbots"><button data-bot="easy">🤖 Easy<small>Shaky, simple rules</small></button><button data-bot="medium">🤖 Medium<small>Learned strike line</small></button><button data-bot="hard">🤖 Hard<small>Learned, steady, smart spares</small></button></div></div>
       <div class="col">
         <h2>Mode</h2>
         <div class="opts" data-k="mode"><button data-v="party">🎉 Party<small>Power-ups &amp; catch-up luck</small></button><button data-v="classic">🎳 Classic<small>Just bowling</small></button></div>
@@ -101,8 +103,12 @@
 <script type="module">
 import * as THREE from 'three';
 import { Physics, makePin, makeBall } from './physics.js';
+import { LANE_W, LANE_LEN, BALL_R, BALL_MASS, PIN_H, PIN_SPACING, HEAD_Z, DECK_END, PIT_END, GUTTER_W, GUTTER_X, START_Z, LANE_START,
+  MAX_ANGLE, PIN_SPOTS, aimToX, throwSpeed, releaseError, buildLane, launchBall as placeAndLaunch, applyHook, gutterStep,
+  isStandingBody, pinCalm, RollTimer } from './lane.js';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
 import { analyze, scoreCard } from './scoring.js';
+import { botDecide, underPressure, BOT_LEVELS } from './bots.js';
 import * as S from './sound.js';
 import { loadCharacterAssets, Bowler, ROSTER, randomCharacter, characterInfo } from './characters.js';
 import { createPowerups, ITEMS } from './powerups.js';
@@ -111,13 +117,7 @@ const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-// ---------- Dimensions (metres, roughly regulation) ----------
-const LANE_W = 1.054, LANE_LEN = 18.29;
-const BALL_R = 0.108, BALL_MASS = 6.5;
-const PIN_H = 0.381, PIN_SPACING = 0.3048;
-const HEAD_Z = -LANE_LEN, DECK_END = HEAD_Z - 1.1, PIT_END = DECK_END - 1.6;
-const GUTTER_W = 0.24, GUTTER_X = LANE_W / 2 + GUTTER_W / 2;
-const START_Z = 0.4, HOOK_ACC = 1.5, LANE_START = 6;
+// Dimensions, pin spots and the lane's physics rules live in lane.js (shared with the bot simulator)
 const G_STATIC = 1, G_BALLPINS = 2;   // collision groups
 
 // ---------- Renderer ----------
@@ -166,9 +166,7 @@ const lam = (o) => new THREE.MeshLambertMaterial(o);
 const flat = (m) => { m.userData.outlineParameters = { visible: false }; return m; };
 
 // ---------- Pin layout ----------
-const PIN_SPOTS = [];
-for (let row = 0; row < 4; row++) for (let i = 0; i <= row; i++)
-  PIN_SPOTS.push(new THREE.Vector3((i - row / 2) * PIN_SPACING, PIN_H / 2, HEAD_Z - row * PIN_SPACING * Math.sqrt(3) / 2));
+// (PIN_SPOTS comes from lane.js)
 
 // ---------- Scenery ----------
 const laneTex = pix(24, 384, (g, w, h) => {
@@ -265,15 +263,7 @@ aimLine.rotation.x = -Math.PI / 2; aimLine.position.set(0, 0.004, START_Z - 2.6)
 
 // ---------- Physics (Rapier) ----------
 const phys = new Physics();
-const box = (hx, hy, hz, x, y, z) => phys.box(hx, hy, hz, x, y, z);
-box(LANE_W / 2, 0.05, (LANE_START - DECK_END) / 2, 0, -0.05, (LANE_START + DECK_END) / 2);        // lane (top y=0)
-box(4, 0.05, 3, 0, -0.05, 3.0);                                                                     // approach floor
-for (const s of [-1, 1]) {
-  box(GUTTER_W / 2, 0.05, -DECK_END / 2, s * GUTTER_X, -0.16, DECK_END / 2);                         // gutter floor (top y=-0.11)
-  box(0.04, 0.5, (0 - PIT_END) / 2, s * (LANE_W / 2 + GUTTER_W + 0.06), 0.3, PIT_END / 2);            // lane divider
-}
-box(LANE_W / 2 + GUTTER_W + 0.1, 0.05, (DECK_END - PIT_END) / 2, 0, -0.5, (DECK_END + PIT_END) / 2);  // pit floor
-box(LANE_W / 2 + GUTTER_W + 0.1, 0.7, 0.05, 0, 0.1, PIT_END);                                          // pit back wall
+buildLane(phys);
 
 // Ball
 const ballBody = makeBall(phys, BALL_R, BALL_MASS);
@@ -301,44 +291,25 @@ function resetRack() {
   rackFresh = true;
 }
 function removePin(p) { p.body.setEnabled(false); p.inWorld = false; p.mesh.visible = false; }
-const _up = new THREE.Vector3();
-function isStanding(p) {
-  const b = p.body; _up.set(0, 1, 0).applyQuaternion(b.quaternion);
-  return _up.y > 0.85 && b.position.y > 0.15 && b.position.y < 0.3 && Math.abs(b.position.x) < LANE_W / 2 && b.position.z > DECK_END;
-}
-const pinsCalm = () => pins.every((p) => !p.inWorld || p.body.sleeping ||
-  (p.body.velocity.length() < 0.08 && p.body.angularVelocity.length() < 0.3));
+const isStanding = (p) => isStandingBody(p.body);
+const pinsCalm = () => pins.every((p) => !p.inWorld || pinCalm(p.body));
 function resetBallBody() {
   if (ballInWorld) { ballBody.setEnabled(false); ballInWorld = false; }
   ballBody.stop(); ballBody.setQuaternion(_q0);
 }
 
 let hookVal = 0, inGutter = false;
-phys.beforeStep(() => {
-  if (!ballInWorld || inGutter || !hookVal) return;
-  const z = ballBody.position.z; if (z < HEAD_Z + 0.3) return;
-  const k = clamp((-z - 5) / 9, 0, 1);
-  if (k > 0) ballBody.applyForce({ x: hookVal * HOOK_ACC * ballBody.mass * k, y: 0, z: 0 });
-});
-phys.afterStep(() => {
-  if (!ballInWorld) return;
-  const p = ballBody.position, v = ballBody.velocity;
-  if (!inGutter && Math.abs(p.x) > LANE_W / 2 && p.z > HEAD_Z - 0.1 && p.z < 0) inGutter = true;
-  if (inGutter && p.z > DECK_END) {
-    ballBody.setPosition(p.x + (Math.sign(p.x) * GUTTER_X - p.x) * 0.05, p.y, p.z);
-    ballBody.setVelocity(0, v.y, Math.min(v.z, -2.5));
-  }
-});
+phys.beforeStep(() => { if (ballInWorld && !inGutter) applyHook(ballBody, hookVal); });
+phys.afterStep(() => { if (ballInWorld) inGutter = gutterStep(ballBody, inGutter); });
 
 // ---------- Players & bowlers ----------
 const players = [];   // { id, name, baseName, connected, rolls, aim, char, bowler }
 let current = -1, phase = 'loading', gameOver = false, rackFresh = true;
-let rollTime = 0, reachedPins = false, settleTimer = 0;
+const roll = new RollTimer();
 let kbHook = 0, kbCharging = false, kbT = 0, kbPower = 0, qrAutoHidden = false;
 let pendingThrow = null;
 
 const curPlayer = () => players[current];
-const aimToX = (a) => clamp(a, -1, 1) * (LANE_W / 2 - BALL_R - 0.01);
 const PU = createPowerups({
   scene, phys, ballBody, ballMesh, pins, players, curPlayer: () => players[current], phase: () => phase,
   scoreOf: (p) => scoreCard(p.rolls).total, showBanner, sfx: S, onChange: () => { renderBoard(); updateStatus(); broadcast(); },
@@ -410,11 +381,11 @@ function renderLobby() {
   $('mode').style.display = inLobby ? 'none' : '';
   if (!inLobby) return;
   $('join').style.display = 'none';
-  document.querySelectorAll('#lobby .opts').forEach((o) => o.querySelectorAll('button')
+  document.querySelectorAll('#lobby .opts[data-k]').forEach((o) => o.querySelectorAll('button')
     .forEach((b) => b.classList.toggle('on', setup[o.dataset.k] === b.dataset.v)));
   const host = hostPlayer();
   $('lplayers').innerHTML = players.length
-    ? players.map((p) => `<li><span class="dot" style="background:${characterInfo(p.char).color}"></span>${esc(p.name)} <small>${esc(characterInfo(p.char).name)}${p === host ? ' · host' : ''}${p.connected ? '' : ' · away'}</small></li>`).join('')
+    ? players.map((p) => `<li><span class="dot" style="background:${characterInfo(p.char).color}"></span>${esc(p.name)} <small>${esc(characterInfo(p.char).name)}${p === host ? ' · host' : ''}${p.connected ? '' : ' · away'}</small>${p.bot ? ` <button class="rm" data-rm="${p.id}" title="Remove">✕</button>` : ''}</li>`).join('')
     : '<li><small>Waiting for players… scan the code with your phone</small></li>';
   $('lhint').innerHTML = (host ? `${esc(host.name)} can also set up and start from their phone · ` : '')
     + 'Click to choose · <b>M</b> mode · <b>1 2 3</b> swing check · <b>Enter</b> start';
@@ -441,7 +412,7 @@ function backToLobby() {
   renderLobby(); updateStatus(); broadcast();
 }
 let lobbyTimer = 0;
-document.querySelectorAll('#lobby .opts button').forEach((b) => b.addEventListener('click', () => setSetup(b.parentElement.dataset.k, b.dataset.v)));
+document.querySelectorAll('#lobby .opts[data-k] button').forEach((b) => b.addEventListener('click', () => setSetup(b.parentElement.dataset.k, b.dataset.v)));
 $('lstart').addEventListener('click', () => startGame());
 
 function newGame() {
@@ -460,13 +431,7 @@ function gripBall() {           // thumb went down on the phone pad: swing back 
   pl.bowler.grip();
 }
 function ungripBall() { const pl = curPlayer(); if (pl && phase === 'ready') pl.bowler.ungrip(); }
-const MAX_ANGLE = 0.03;   // radians (~1.7°) of steering from the swing direction
-// Release accuracy: a jerky swing or a flat-out one sends the ball slightly off line.
-const gauss = () => { let u = 0; for (let i = 0; i < 6; i++) u += Math.random(); return (u - 3) / Math.sqrt(0.5); };
-function releaseError(power, smooth) {
-  const spread = 0.002 + 0.007 * (1 - smooth) + 0.006 * clamp((power - 0.8) / 0.2, 0, 1);   // radians; 0.01 ≈ 18 cm at the pins
-  return { angle: gauss() * spread, hook: gauss() * 0.12 * (1 - smooth) };
-}
+// Release accuracy (releaseError in lane.js): a jerky swing or a flat-out one sends the ball off line.
 function startThrow(power, hook, angle = 0, smooth = 1, grade = '') {
   if (gameOver || inLobby) return;
   const pl = curPlayer();
@@ -483,18 +448,13 @@ function startThrow(power, hook, angle = 0, smooth = 1, grade = '') {
 function launchBall() {
   const pl = curPlayer(), t = pendingThrow;
   scene.add(ballMesh);
-  const speed = 4 + t.power * 6;
+  const speed = throwSpeed(t.power);
   hookVal = t.hook;
   resetBallBody();
   PU.onLaunch(pl);                                   // power-ups can change the ball (size, weight…)
-  const R = ballBody.radius, edge = LANE_W / 2 - R - 0.01;
-  ballBody.setEnabled(true);
-  ballBody.setPosition(clamp(aimToX(pl.aim), -edge, edge), R + 0.002, START_Z);
-  const ang = t.angle * MAX_ANGLE + (t.err || 0);
-  ballBody.setVelocity(Math.sin(ang) * speed, 0, -Math.cos(ang) * speed);
-  ballBody.setAngularVelocity(-Math.cos(ang) * speed / R, 0, -Math.sin(ang) * speed / R);
+  placeAndLaunch(ballBody, aimToX(pl.aim), speed, t.angle * MAX_ANGLE + (t.err || 0));
   ballInWorld = true; S.release(); ballHitPins = false;
-  inGutter = false; reachedPins = false; rollTime = 0; settleTimer = 0;
+  inGutter = false; roll.start();
   phase = 'rolling';
   lastThrow.speed = speed;
   const hookTxt = hookVal === 0 ? 'straight' : `${hookVal > 0 ? 'right' : 'left'} hook`;
@@ -505,16 +465,7 @@ function launchBall() {
 
 function updateGame(dt) {
   if (phase !== 'rolling') return;
-  rollTime += dt;
-  const p = ballBody.position;
-  if (!reachedPins) {
-    if (p.z < HEAD_Z + 0.4) { reachedPins = true; settleTimer = 2.6; }
-    else if (rollTime > 1.2 && ballBody.velocity.length() < 0.15) { reachedPins = true; settleTimer = 0.8; }
-    else if (rollTime > 10) { reachedPins = true; settleTimer = 0.5; }
-  } else {
-    settleTimer -= dt;
-    if ((settleTimer <= 0 && pinsCalm()) || settleTimer < -4) scoreRoll();
-  }
+  if (roll.tick(dt, ballBody, pinsCalm)) scoreRoll();
 }
 
 function scoreRoll() {
@@ -590,7 +541,8 @@ function updateStatus() {
   else if (gameOver) setStatus('Game over! Back to the menu in a moment');
   else if (phase === 'ready') {
     const extra = pl.armed ? ` · ${ITEMS[pl.armed].emoji} ${ITEMS[pl.armed].name} ready` : pl.item && pl.id === 'kb' ? ` · press U for ${ITEMS[pl.item].emoji}` : '';
-    setStatus(`Frame ${analyze(pl.rolls).frame + 1} · ${pl.name}'s turn. Swing!${pl.id === 'kb' ? `  (hook: ${kbHook})` : ''}${extra}`);
+    setStatus(pl.bot ? `Frame ${analyze(pl.rolls).frame + 1} · ${pl.name} is up${extra}`
+      : `Frame ${analyze(pl.rolls).frame + 1} · ${pl.name}'s turn. Swing!${pl.id === 'kb' ? `  (hook: ${kbHook})` : ''}${extra}`);
   }
   $('mode').textContent = (PU.mode === 'party' ? '🎉 Party mode' : '🎳 Classic mode') + ' · Swing: ' + setup.diff;
 }
@@ -676,6 +628,8 @@ function handle(m) {
     case 'use': if (pl) PU.use(pl); break;
     case 'setup': if (pl && pl === hostPlayer()) setSetup(String(m.key), String(m.value)); break;
     case 'start': if (pl && pl === hostPlayer()) startGame(); break;
+    case 'addBot': if (pl && pl === hostPlayer()) addBot(String(m.level)); break;
+    case 'removeBots': if (pl && pl === hostPlayer()) for (const b of players.filter((q) => q.bot)) removeBot(b.id); break;
     case 'throw':
       if (!pl || inLobby || gameOver) return;
       if (pl === curPlayer() && phase === 'ready') startThrow(+m.power || 0, +m.hook || 0, +m.angle || 0, m.smooth == null ? 1 : +m.smooth, String(m.grade || '').slice(0, 60));
@@ -749,6 +703,7 @@ function frame(now) {
 
   const pl = curPlayer();
   if (phase === 'ready' || phase === 'windup') positionCurrentBowler();
+  updateBot(dt);
   updateSpectators(dt, pl);
   for (const p of players) if (p.bowler.group.visible) p.bowler.update(dt);
 
@@ -767,6 +722,50 @@ function frame(now) {
   if (phase === 'scoring') scoringT += dt; else { scoringT = 0; cutDone = false; }
   updateCamera(dt);
   outline.render(scene, camera);
+}
+
+// ---------- Computer players (bots.js) ----------
+// A bot's turn: it "thinks" while sliding its aim over, grips the ball, then throws through the same
+// startThrow() as a phone player (so its release error, hook and physics are the same as anyone's).
+let botN = 0, botPlan = null;
+function addBot(level) {
+  if (!inLobby || !BOT_LEVELS[level] || players.length >= 8) return;
+  addPlayer({ id: 'bot' + (++botN), name: '🤖 ' + BOT_LEVELS[level].name, connected: true, bot: level });
+  S.click(); renderLobby(); broadcast();
+}
+function removeBot(id) {
+  const i = players.findIndex((p) => p.id === id && p.bot);
+  if (i < 0 || !inLobby) return;
+  players[i].bowler.dispose(); players.splice(i, 1);
+  if (current >= players.length) current = players.length - 1;
+  placeBowlers(); renderBoard(); broadcast();
+}
+document.querySelectorAll('#lbots button').forEach((b) => b.addEventListener('click', () => addBot(b.dataset.bot)));
+$('lplayers').addEventListener('click', (e) => { const id = e.target.dataset && e.target.dataset.rm; if (id) removeBot(id); });
+function updateBot(dt) {
+  const pl = curPlayer();
+  if (!pl || !pl.bot || inLobby || gameOver || phase !== 'ready') { botPlan = null; return; }
+  if (!botPlan || botPlan.pl !== pl) {
+    const frame = analyze(pl.rolls).frame, mine = scoreCard(pl.rolls).total;
+    const best = Math.max(0, ...players.filter((p) => p !== pl).map((p) => scoreCard(p.rolls).total));
+    const positions = pins.map((p, i) => ({ i, x: p.body.position.x, z: p.body.position.z, on: p.inWorld })).filter((p) => p.on);
+    const a = botDecide(pl.bot, { standing: positions.map((p) => p.i), positions, fresh: rackFresh, frame, pressure: underPressure(frame, mine, best) });
+    botPlan = { pl, a, t: 0, from: pl.aim, think: 0.9 + Math.random() * 0.8, item: false };
+  }
+  const b = botPlan; b.t += dt;
+  const k = Math.min(1, b.t / b.think); pl.aim = b.from + (b.a.aim - b.from) * k * k * (3 - 2 * k);
+  if (!b.item && b.t > b.think * 0.5) { b.item = true; botUseItem(pl); }
+  if (b.t > b.think + 0.2 && pl.bowler.state !== 'grip') gripBall();
+  if (b.t > b.think + 1.0) { const a = b.a; botPlan = null; startThrow(a.power, a.hook, 0, a.smooth, ''); }
+}
+// Party mode: Easy uses items at random; Medium saves its own power-ups for a full rack; Hard does too,
+// and only attacks when it's chasing the leader.
+function botUseItem(pl) {
+  if (!PU.canUse(pl) || !ITEMS[pl.item]) return;
+  const kind = ITEMS[pl.item].kind;
+  const leading = scoreCard(pl.rolls).total >= Math.max(...players.map((p) => scoreCard(p.rolls).total));
+  const use = pl.bot === 'easy' ? Math.random() < 0.5 : kind === 'self' ? rackFresh : pl.bot === 'medium' || !leading;
+  if (use) PU.use(pl);
 }
 
 // ---------- Spectators ----------

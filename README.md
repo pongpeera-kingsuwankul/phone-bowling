@@ -41,6 +41,20 @@ The game opens on a setup screen with the QR code, the list of players, and the 
 
 Choose with the mouse on the PC, or let the **first phone that joined (the host)** pick and press **Start game**. After a game ends it returns here, so you can change the rules for the next one.
 
+## Computer players
+
+Add bots on the setup screen (**🤖 Easy / Medium / Hard**, on the PC or the host's phone; ✕ removes one). They take turns like anyone else: they "think", slide their aim over, grip and throw, through the same release-error system as human players, so none of them is perfect.
+
+| Bot | How it plays | Average score* |
+|---|---|---|
+| 🤖 Easy | Hand-written rules, shaky swing | 129 |
+| 🤖 Medium | Strike line **learned** in a simulator, simple spare rule, medium-steady swing | 185 |
+| 🤖 Hard | Strike line **learned**, smart spare rule, steady swing, calm under pressure | 228 |
+
+\*Over 100 simulated games each. The strike lines were learned with the cross-entropy method in a headless copy of the game's physics, starting from a deliberately bad guess (2–8% strikes) and reaching 45–61% strikes. Method, all numbers and their limits: `tools/sim/RESULTS.md`.
+
+In party mode, Easy uses power-ups at random, Medium saves its own for a full rack, and Hard also only attacks when it's behind.
+
 ## Sound
 
 Sound effects play on the game screen. Browsers only allow sound after someone clicks or presses a key on that page, so click once (or press **🔈 Click for sound** at the bottom left). The same button mutes and unmutes.
@@ -106,12 +120,15 @@ Attacks show as ⚠️ on the scoreboard, and the target's phone warns them what
 server.js          Web server + WebSocket relay between phones and the game
 public/game.html   The game: three.js graphics, turns, scoreboard
 public/physics.js  Rapier physics: lane, ball, pin shapes and weights
+public/lane.js     Lane rules shared with the simulator: sizes, launch, hook, gutter, scoring a roll
+public/bots.js     Computer players (Easy rules; Medium/Hard use the learned values in bot-brain.js)
 public/sound.js    Synthesised sound effects
 public/phone.html  The phone controller: reads the gyroscope, detects the throw
 public/scoring.js  Ten-pin scoring rules (strikes, spares, 10th frame)
 public/characters.js  Bowler roster, pixel textures, throw and reaction animations
 public/powerups.js Party mode: item boxes, power-ups, catch-up luck
 public/assets/     Character models + portraits (roster/) and alley textures (textures/)
+tools/sim/         Headless simulator (the game's physics in Node): bot training, evaluation, results
 ```
 
 ## Credits

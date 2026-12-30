@@ -1,0 +1,1 @@
+{"level": "hard", "n": 150, "badStart": {"action": {"aim": -0.6, "power": 0.45, "hook": 0}, "strikeRate": 0.02, "avgPins": 6.5}, "learned": {"action": {"aim": -0.645, "power": 0.449, "hook": 0.278}, "strikeRate": 0.607, "avgPins": 9.38}}
